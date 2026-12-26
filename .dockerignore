@@ -6,3 +6,4 @@ tests/
 .dockerignore
 Dockerfile
 .git
+program-tests/
