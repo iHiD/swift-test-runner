@@ -49,11 +49,15 @@ When you've made modifications to the code that will result in a new "golden" st
 
 ## Run a program
 
-`./bin/run-program.sh <program-dir>` builds every `.swift` file in that folder into one program and runs it once.
+`./bin/build-program.sh <program-dir>` builds every `.swift` file in that folder into one program, and writes it to `program` inside the folder.
 The folder's `main.swift` holds the program's top-level code.
+Its output, error output and exit code are the compiler's.
+
+`./bin/run-program.sh <program-dir>` runs the built program once.
+It doesn't build, so a caller that runs one program several times builds it once.
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script.
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
-The program's output, error output and exit code are its own, and a program that doesn't compile gives the compiler's.
+The program's output, error output and exit code are its own.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which runs the programs in `program-tests/` with a stand-in for the caller.
 

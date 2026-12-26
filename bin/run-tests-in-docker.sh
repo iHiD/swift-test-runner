@@ -37,7 +37,7 @@ for test_dir in tests/*; do
     fi
 done
 
-# Run the tests of bin/run-program.sh the same way.
+# Run the tests of bin/build-program.sh and bin/run-program.sh the same way.
 docker run \
     --rm \
     --network none \

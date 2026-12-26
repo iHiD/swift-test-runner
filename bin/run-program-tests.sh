@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 # Synopsis:
-# Test bin/run-program.sh by running the programs in program-tests/ with a
-# stand-in for the caller on the other end of the two named pipes.
+# Test bin/build-program.sh and bin/run-program.sh. Each program in program-tests/
+# is copied to a temporary folder and built there, then run with a stand-in for
+# the caller on the other end of the two named pipes.
 
 # Output:
 # Outputs what differs from the expected calls, output and exit codes.
@@ -12,6 +13,8 @@
 
 exit_code=0
 work_dir=$(mktemp -d)
+programs_dir=$(mktemp -d)
+cp -R program-tests/. "${programs_dir}"
 
 # Runs a program, records each line it sends, and answers each one with the given reply.
 # $1: program folder, $2: reply to each call
@@ -50,30 +53,40 @@ check() {
     fi
 }
 
+echo "maze: building"
+bin/build-program.sh "${programs_dir}/maze" > "${work_dir}/build-output" 2>&1
+check "maze: build exit code" "$?" 0
+check "maze: build output" "$(cat "${work_dir}/build-output")" ""
+
 echo "maze: comparing the calls to expected_calls.txt"
-run_program program-tests/maze 'ok\ttrue'
+run_program "${programs_dir}/maze" 'ok\ttrue'
 diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
 check "maze: exit code" "${program_exit_code}" 0
 check "maze: output" "$(cat "${work_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
-run_program program-tests/maze 'error\tYou walked into a wall'
+run_program "${programs_dir}/maze" 'error\tYou walked into a wall'
 check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "program_started 0,move 3,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
-run_program program-tests/maze 'done'
+run_program "${programs_dir}/maze" 'done'
 check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "program_started 0,move 3,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
-echo "does-not-compile: the compiler's error and exit code come back"
-run_program program-tests/does-not-compile 'ok'
-check "does-not-compile: exit code" "${program_exit_code}" 1
-grep -q "main.swift:2:[0-9]*: error" "${work_dir}/output" || {
-    echo "does-not-compile: the output has no compile error for line 2"
-    cat "${work_dir}/output"
+echo "does-not-compile: the compiler's error and exit code come back from the build"
+bin/build-program.sh "${programs_dir}/does-not-compile" > "${work_dir}/build-output" 2>&1
+check "does-not-compile: build exit code" "$?" 1
+grep -q "main.swift:2:[0-9]*: error" "${work_dir}/build-output" || {
+    echo "does-not-compile: the build's output has no compile error for line 2"
+    cat "${work_dir}/build-output"
     exit_code=1
 }
 
-rm -r -- "${work_dir}"
+echo "does-not-compile: a program that was never built doesn't run"
+run_program "${programs_dir}/does-not-compile" 'ok'
+check "does-not-compile: exit code" "${program_exit_code}" 1
+check "does-not-compile: calls" "$(cat "${work_dir}/received")" ""
+
+rm -r -- "${work_dir}" "${programs_dir}"
 exit "${exit_code}"

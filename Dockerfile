@@ -27,7 +27,7 @@ COPY bin/run.sh bin/run-test.sh bin/fast-test.sh bin/
 COPY src/FastTest src/FastTest
 RUN bin/fast-test.sh --prepare /opt/test-runner
 COPY --from=builder /TestRunner/.build/release/TestRunner bin/
-COPY bin/run-program.sh bin/run-program-tests.sh bin/
+COPY bin/build-program.sh bin/run-program.sh bin/run-program-tests.sh bin/
 
 ENV RUN_IN_DOCKER=TRUE
 

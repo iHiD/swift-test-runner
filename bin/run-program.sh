@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
 # Synopsis:
-# Build and run the program in a folder once.
+# Run the program in a folder once, after bin/build-program.sh has built it.
 
 # Arguments:
-# $1: path to the folder that holds the program, with main.swift as its entry file
+# $1: path to the folder that holds the program
 
 # Environment:
 # INTEROP_CALLS and INTEROP_REPLIES are the paths of two named pipes, set by the caller.
@@ -12,7 +12,6 @@
 
 # Output:
 # The program's output, error output and exit code.
-# If the program doesn't compile, the error output and exit code are the compiler's.
 
 # Example:
 # INTEROP_CALLS=/tmp/calls INTEROP_REPLIES=/tmp/replies ./bin/run-program.sh path/to/program/folder/
@@ -22,20 +21,11 @@ if (( "$#" != 1 )); then
     exit 1
 fi
 
-input_dir="${1%/}"
+cd "$1" || exit 1
 
-# Build in a folder of our own, so nothing is written to the program's folder.
-build_dir=$(mktemp -d) || exit 1
-
-# -wmo compiles every file in one compiler process, which takes about half the
-# time of the default of one process per file.
-(cd "${input_dir}" && swiftc -wmo -module-name Program -o "${build_dir}/program" ./*.swift)
-exit_code=$?
-
-if (( exit_code == 0 )); then
-    (cd "${input_dir}" && "${build_dir}/program")
-    exit_code=$?
+if [[ ! -x program ]]; then
+    echo "This folder has no built program. Run bin/build-program.sh on it first." >&2
+    exit 1
 fi
 
-rm -r -- "${build_dir}"
-exit "${exit_code}"
+exec ./program
