@@ -37,4 +37,14 @@ for test_dir in tests/*; do
     fi
 done
 
+# Run the tests of bin/build-program.sh and bin/run-program.sh the same way.
+docker run \
+    --rm \
+    --network none \
+    --mount type=bind,src=${PWD}/program-tests,dst=${work_dir}/program-tests,readonly \
+    --mount type=volume,dst=/tmp \
+    --workdir "${work_dir}" \
+    --entrypoint ${work_dir}/bin/run-program-tests.sh \
+    exercism/swift-test-runner || exit_code=1
+
 exit "${exit_code}"
