@@ -87,7 +87,7 @@ grep -q "main.swift:2:[0-9]*: error" "${work_dir}/build-output" || {
 echo "does-not-compile: a program that was never built doesn't run"
 run_program "${programs_dir}/does-not-compile" 'ok'
 check "does-not-compile: exit code" "${program_exit_code}" 1
-check "does-not-compile: calls" "$(cat "${work_dir}/received")" "$(printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout')"
+check "does-not-compile: calls" "$(cat "${work_dir}/received")" ""
 
 rm -r -- "${work_dir}" "${programs_dir}"
 exit "${exit_code}"
