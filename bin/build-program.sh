@@ -19,11 +19,24 @@ if (( "$#" != 1 )); then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
+
+runner_dir=$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")
 
 cd "$1" || exit 1
 
 # -wmo compiles every file in one compiler process, which takes about half the
 # time of the default of one process per file.
-exec swiftc -wmo -module-name Program -o program ./*.swift
+# -g keeps the line tables, so bin/run-program.sh can find the lines of a crash's stack.
+compiler_output=$(mktemp)
+swiftc -wmo -g -module-name Program -o program ./*.swift 2> "${compiler_output}"
+exit_code=$?
+cat "${compiler_output}" >&2
+
+if (( exit_code != 0 )) && [[ -n "${INTEROP_CALLS:-}" ]]; then
+    # swiftc can name a file by its full path, which the caller doesn't need.
+    sed "s|$(pwd -P)/||g" "${compiler_output}" | awk -v mode=compile -f "${runner_dir}/bin/program_errors.awk" > "${INTEROP_CALLS}"
+fi
+rm "${compiler_output}"
+exit "${exit_code}"

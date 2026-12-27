@@ -1,0 +1,3 @@
+@launched	tests.results_per_test	tests.task_ids	programs.stdout	programs.structured_errors
+@error_raised	compile	1		cannot find 'jump' in scope	file	main.swift	start_column	1	raw	main.swift:1:1: error: cannot find 'jump' in scope\n1 | jump()\n  | `- error: cannot find 'jump' in scope\n2 | let steps: Int = "far"\n3 |
+@error_raised	compile	2		cannot convert value of type 'String' to specified type 'Int'	file	main.swift	start_column	18	raw	main.swift:2:18: error: cannot convert value of type 'String' to specified type 'Int'\n1 | jump()\n2 | let steps: Int = "far"\n  |                  `- error: cannot convert value of type 'String' to specified type 'Int'\n3 |

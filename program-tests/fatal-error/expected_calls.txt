@@ -1,0 +1,7 @@
+@launched	tests.results_per_test	tests.task_ids	programs.stdout	programs.structured_errors
+program_started	0
+move	9
+@error_raised	runtime	2	Fatal error	Index out of range	file	main.swift
+@error_frame_added	2	main.swift	first
+@error_frame_added	6	main.swift	count
+@error_frame_added	10	main.swift	main

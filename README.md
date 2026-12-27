@@ -59,7 +59,45 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors (`programs.structured_errors`)
+
+When the program doesn't compile, `bin/build-program.sh` sends an `@error_raised` event for each error.
+When the program stops with a fatal error, `bin/run-program.sh` sends one.
+The event's fields are the kind, the line, the type and the message, then pairs of a name and a value.
+Each field is escaped, so a tab is written `\t`, a new line `\n` and a backslash `\\`.
+
+| Field | Compile error | Fatal error |
+|---|---|---|
+| kind | `compile` | `runtime` |
+| line | The line swiftc names | The line of `main.swift` that the fatal error names, or else the innermost line of `main.swift` on the stack, or empty |
+| type | Empty | `Fatal error` |
+| message | swiftc's message | The fatal error's message, such as `Index out of range` |
+| `file` | The file swiftc names | `main.swift`, when the line is known |
+| `start_column` | The column swiftc names, counted from 1 | Not sent |
+| `raw` | The text swiftc printed for this error and its notes, which still goes to the error output | The fatal error and its stack trace, as Swift printed them |
+
+After a fatal error, the script sends an `@error_frame_added` event for each place in `main.swift` on the stack, innermost first.
+Its fields are the line, the file and the function.
+
+```
+@error_raised	compile	1		cannot find 'jump' in scope	file	main.swift	start_column	1	raw	main.swift:1:1: error: cannot find 'jump' in scope\n...
+@error_raised	compile	2		cannot convert value of type 'String' to specified type 'Int'	file	main.swift	start_column	18	raw	main.swift:2:18: error: ...
+```
+
+```
+@error_raised	runtime	2	Fatal error	Index out of range	file	main.swift	raw	Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range\n...
+@error_frame_added	2	main.swift	first
+@error_frame_added	6	main.swift	count
+@error_frame_added	10	main.swift	main
+```
+
+swiftc prints its errors as text only, so [bin/program_errors.awk](bin/program_errors.awk) reads the text.
+For a fatal error, Swift prints the stack with an address in the program for each frame and no line.
+The build keeps the line tables (`-g`), and the script looks each address up with `addr2line`.
+The image has no Swift demangler, so the script reads a function's name from its symbol, such as `Robot.step` from `$s7Program5RobotV4stepyyF`.
+A program that the caller stops, or that its library stops after a failed call, sends no error.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which runs the programs in `program-tests/` with a stand-in for the caller.
 
