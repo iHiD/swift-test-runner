@@ -14,6 +14,7 @@
 exit_code=0
 work_dir=$(mktemp -d)
 programs_dir=$(mktemp -d)
+events_dir=$(mktemp -d)
 cp -R program-tests/. "${programs_dir}"
 
 # Runs a program, records each line it sends, and answers each one with the given reply.
@@ -31,7 +32,8 @@ run_program() {
     (
         exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
         while IFS= read -r call <&3; do
-            echo "${call}" >> "${work_dir}/received"
+            # An event can hold a backslash, which echo in some shells would turn into a character.
+            printf "%s\n" "${call}" >> "${work_dir}/received"
             case "${call}" in @*) continue ;; esac
             case "${call}" in
                 program_started*) printf 'ok\n' >&4 ;;
@@ -45,6 +47,21 @@ run_program() {
     program_exit_code=$?
     kill "${caller}" 2> /dev/null
     wait "${caller}" 2> /dev/null
+}
+
+# Builds a program, and records every event the build sends in build-events.
+# $1: program folder
+build_program() {
+    if [ -p "${events_dir}/build-calls" ]; then rm "${events_dir}/build-calls"; fi
+    mkfifo "${events_dir}/build-calls"
+    cat "${events_dir}/build-calls" > "${events_dir}/build-events" &
+    reader=$!
+    # The build opens the pipe more than once, so this end stays open until it has finished, as the caller's does.
+    exec 7> "${events_dir}/build-calls"
+    INTEROP_CALLS="${events_dir}/build-calls" bin/build-program.sh "$1" > "${events_dir}/build-output" 2>&1
+    build_exit_code=$?
+    exec 7>&-
+    wait "${reader}"
 }
 
 check() {
@@ -67,12 +84,12 @@ check "maze: output" "$(cat "${work_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program "${programs_dir}/maze" 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 0,move 3,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout programs.structured_errors,program_started 0,move 3,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program "${programs_dir}/maze" 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 0,move 3,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout programs.structured_errors,program_started 0,move 3,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
@@ -89,5 +106,18 @@ run_program "${programs_dir}/does-not-compile" 'ok'
 check "does-not-compile: exit code" "${program_exit_code}" 1
 check "does-not-compile: calls" "$(cat "${work_dir}/received")" ""
 
-rm -r -- "${work_dir}" "${programs_dir}"
+echo "two-compile-errors: the build sends one event for each error"
+build_program "${programs_dir}/two-compile-errors"
+check "two-compile-errors: build exit code" "${build_exit_code}" 1
+diff "${events_dir}/build-events" program-tests/two-compile-errors/expected_events.txt || exit_code=1
+
+echo "fatal-error: the run sends the fatal error and the places in main.swift on the stack"
+build_program "${programs_dir}/fatal-error"
+check "fatal-error: build exit code" "${build_exit_code}" 0
+run_program "${programs_dir}/fatal-error" 'ok'
+check "fatal-error: exit code" "${program_exit_code}" 133
+# The stack trace in raw changes from run to run and from machine to machine, so it is left out.
+sed -E 's/\traw\t.*$//' "${work_dir}/received" | diff - program-tests/fatal-error/expected_calls.txt || exit_code=1
+
+rm -r -- "${work_dir}" "${programs_dir}" "${events_dir}"
 exit "${exit_code}"
