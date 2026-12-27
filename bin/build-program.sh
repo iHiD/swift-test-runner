@@ -18,6 +18,10 @@ if (( "$#" != 1 )); then
     exit 1
 fi
 
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' > "${INTEROP_CALLS}"
+fi
+
 cd "$1" || exit 1
 
 # -wmo compiles every file in one compiler process, which takes about half the
