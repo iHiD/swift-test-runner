@@ -75,11 +75,14 @@ __wl(19); let walked = walk(2); __wv(19, "walked", walked)
 
 [program-support/WorldsTrace.swift](program-support/WorldsTrace.swift) receives the calls, and sends `@line_started` and `@variable_changed` on the calls pipe.
 
-- Each statement sends its line as it starts. Several statements on one line in the same call send the line once.
-- A `while` or `repeat` sends its line each time it checks its condition, and a `for` each time it goes round. An `else if` sends its own line.
+- Each statement sends its line as it starts.
+  Several statements on one line in the same call send the line once.
+- A `while` or `repeat` sends its line each time it checks its condition, and a `for` each time it goes round.
+  An `else if` sends its own line.
 - A declaration with a value, an assignment such as `x = 1`, `x += 1` or `robot.x = 1`, and a binding in `if let`, `guard let` or `while let` each send the variable.
 - A method call such as `names.append(x)` or `robot.step()`, or an argument such as `&x`, sends the variable if its value has changed.
-- A function's parameters are sent on the line of its `func`. A loop's variable is sent on the loop's line each time it goes round.
+- A function's parameters are sent on the line of its `func`.
+  A loop's variable is sent on the loop's line each time it goes round.
 - When `let walked = walk(2)` is on line 19, the change arrives after `walk`'s lines and names line 19.
 - A value is shown as `String(describing:)` shows it, with strings in quotes (`"bob"`), an optional as its value or `nil`, and at most 200 characters.
 - After 10,000 lines the runner sends `@lines_stopped` and no more lines or variables.
