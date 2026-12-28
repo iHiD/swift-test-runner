@@ -60,6 +60,27 @@ The program inherits them, and its library uses them to send each call to the ca
 The program's output, error output and exit code are its own.
 
 `bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` also names each feature the build added to the program.
+
+### Prints and their lines (`programs.stdout_per_line`)
+
+Once the student's code has compiled, `bin/build-program.sh` builds the program again with [program-support/WorldsStdout.swift](program-support/WorldsStdout.swift) added to its files.
+That file declares `print` and `debugPrint` in the program's module, so they take the place of the standard library's.
+Each one has a last parameter `line: Int = #line`, which Swift fills in with the line of the code that calls it.
+It sends `@stdout_written`, the line and the escaped text on the calls pipe, in place of the output.
+A call that spans several lines is sent with its first line.
+
+```
+@stdout_written	8	one 1\n
+@stdout_written	12	!
+```
+
+`print(x, to: &text)` still writes to `text`.
+A type's own `print` method, and a top-level `print(_:)` with fewer parameters in the student's code, still get their calls, and what they print goes to stdout.
+Writes that bypass `print`, such as `FileHandle.standardOutput.write` or `fputs`, also go to stdout.
+
+If that build fails, the build keeps the program built from the student's code, and leaves `programs.stdout_per_line` out of `@launched`.
+The build lists the features it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which runs the programs in `program-tests/` with a stand-in for the caller.
 
