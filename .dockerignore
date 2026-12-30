@@ -7,3 +7,4 @@ tests/
 Dockerfile
 .git
 program-tests/
+program-support/lib/
