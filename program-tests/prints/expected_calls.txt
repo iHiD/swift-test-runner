@@ -1,0 +1,13 @@
+@launched	tests.results_per_test	tests.task_ids	programs.stdout	programs.stdout_per_line
+@stdout_written	8	one 1\n
+@stdout_written	9	two lines\n
+@stdout_written	11	a\ttab\n
+@stdout_written	12	!
+@stdout_written	13	\n
+@stdout_written	14	back\\slash\n
+@stdout_written	17	kept\n
+program_started	0
+move	18
+@stdout_written	19	Robot at 3 [1, 2] nil\n
+@stdout_written	20	"quoted"\n
+@stdout_written	22	hello bob\n

@@ -60,6 +60,30 @@ The program inherits them, and its library uses them to send each call to the ca
 The program's output, error output and exit code are its own.
 
 `bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` also names each feature the build added to the program.
+
+### Prints and their lines (`programs.stdout_per_line`)
+
+`bin/build-program.sh` builds the program with the print functions in [program-support/WorldsStdout.swift](program-support/WorldsStdout.swift).
+`bin/prepare-programs.sh` compiles that file into the `WorldsStdout` module when the image is built.
+The build links the module and imports it into each of the program's files, so its `print` and `debugPrint` take the place of the standard library's.
+Each one has a last parameter `line: Int = #line`, which Swift fills in with the line of the code that calls it.
+It sends `@stdout_written`, the line and the escaped text on the calls pipe, in place of the output.
+A call that spans several lines is sent with its first line.
+
+```
+@stdout_written	8	one 1\n
+@stdout_written	12	!
+```
+
+`print(x, to: &text)` still writes to `text`.
+A type's own `print` method, and a top-level `print(_:)` with fewer parameters in the student's code, still get their calls, and what they print goes to stdout.
+Writes that bypass `print`, such as `FileHandle.standardOutput.write` or `fputs`, also go to stdout.
+
+Once the program has built, the compiler checks the student's own code with `swiftc -emit-sil`, which runs every check a build runs and generates no code.
+Its errors and warnings are the build's output.
+If the build with the print functions fails, the build compiles the student's code alone, prints go to stdout, and `programs.stdout_per_line` is left out of `@launched`.
+The build lists the features it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which runs the programs in `program-tests/` with a stand-in for the caller.
 

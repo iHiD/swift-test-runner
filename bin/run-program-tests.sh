@@ -27,9 +27,10 @@ run_program() {
         bin/run-program.sh "$1" > "${work_dir}/output" 2>&1 &
     program=$!
 
-    # A program that never opens the pipes would leave these opens waiting, so they run in the background.
+    # bin/run-program.sh always opens the calls pipe. The replies pipe is opened for reading
+    # and writing, so a program that never opens it doesn't leave the caller waiting.
     (
-        exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
+        exec 3< "${work_dir}/calls" 4<> "${work_dir}/replies"
         while IFS= read -r call <&3; do
             echo "${call}" >> "${work_dir}/received"
             case "${call}" in @*) continue ;; esac
@@ -43,7 +44,8 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
-    kill "${caller}" 2> /dev/null
+    # The caller reads until the program and the script have closed the calls pipe,
+    # so it has every event a fast program sent before it ended.
     wait "${caller}" 2> /dev/null
 }
 
@@ -63,16 +65,16 @@ echo "maze: comparing the calls to expected_calls.txt"
 run_program "${programs_dir}/maze" 'ok\ttrue'
 diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
 check "maze: exit code" "${program_exit_code}" 0
-check "maze: output" "$(cat "${work_dir}/output")" "Finished"
+check "maze: output" "$(cat "${work_dir}/output")" ""
 
 echo "maze: a failed call stops the program"
 run_program "${programs_dir}/maze" 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 0,move 3,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout programs.stdout_per_line,program_started 0,move 3,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program "${programs_dir}/maze" 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 0,move 3,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout programs.stdout_per_line,program_started 0,move 3,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
@@ -87,7 +89,28 @@ grep -q "main.swift:2:[0-9]*: error" "${work_dir}/build-output" || {
 echo "does-not-compile: a program that was never built doesn't run"
 run_program "${programs_dir}/does-not-compile" 'ok'
 check "does-not-compile: exit code" "${program_exit_code}" 1
-check "does-not-compile: calls" "$(cat "${work_dir}/received")" ""
+check "does-not-compile: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test tests.task_ids programs.stdout,"
+
+echo "prints: comparing the prints and calls to expected_calls.txt"
+bin/build-program.sh "${programs_dir}/prints" > "${work_dir}/build-output" 2>&1
+check "prints: build exit code" "$?" 0
+run_program "${programs_dir}/prints" 'ok'
+diff "${work_dir}/received" program-tests/prints/expected_calls.txt || exit_code=1
+check "prints: exit code" "${program_exit_code}" 0
+check "prints: output" "$(cat "${work_dir}/output")" ""
+
+echo "own-print: a program's own print still gets its calls, and what it prints goes to stdout"
+bin/build-program.sh "${programs_dir}/own-print" > "${work_dir}/build-output" 2>&1
+check "own-print: build exit code" "$?" 0
+run_program "${programs_dir}/own-print" 'ok'
+check "own-print: output" "$(cat "${work_dir}/output")" "mine: hi"
+
+echo "warning: the build shows the warnings for the student's own code"
+bin/build-program.sh "${programs_dir}/warning" > "${work_dir}/build-output" 2>&1
+check "warning: build exit code" "$?" 0
+check "warning: features" "$(cat "${programs_dir}/warning/program.features")" "programs.stdout_per_line"
+check "warning: unreachable code" "$(grep -c "^main.swift:4:5: warning: code after 'return' will never be executed" "${work_dir}/build-output")" 1
+check "warning: unused value" "$(grep -c "^main.swift:2:9: warning: initialization of immutable value 'unused' was never used" "${work_dir}/build-output")" 1
 
 rm -r -- "${work_dir}" "${programs_dir}"
 exit "${exit_code}"
