@@ -29,17 +29,25 @@ cd "$1" || exit 1
 
 : > program.features
 
-# The student's own code is built first, so the compiler's errors and warnings describe it.
 # -wmo compiles every file in one compiler process, which takes about half the
 # time of the default of one process per file.
-swiftc -wmo -module-name Program -o program ./*.swift || exit
 
-# Then the program is built again with print functions that send each print with its line.
-# If that build fails, for example because the student's code defines its own print,
-# the program built from the student's code is kept, and prints go to stdout.
+# The program is built first with print functions that send each print with its line,
+# so a program that builds takes one full compile.
+# They are in the WorldsStdout module, which bin/prepare-programs.sh compiled from
+# program-support/WorldsStdout.swift when the image was built.
 mkdir -p .worlds
+lib_dir="${runner_dir}/program-support/lib"
 if swiftc -wmo -module-name Program -o .worlds/program ./*.swift \
-    "${runner_dir}/program-support/WorldsStdout.swift" > /dev/null 2>&1; then
+    -I "${lib_dir}" -L "${lib_dir}" -lWorldsStdout -Xfrontend -import-module -Xfrontend WorldsStdout \
+    > /dev/null 2>&1; then
+    # The compiler then checks the student's code alone, so its errors and warnings describe that code.
+    # -emit-sil runs every check that a build runs, and stops before it generates code.
+    swiftc -wmo -emit-sil -module-name Program -o /dev/null ./*.swift || exit
     mv .worlds/program program
     printf 'programs.stdout_per_line\n' >> program.features
+    exit 0
 fi
+
+# If that build fails, the program is built from the student's code, and prints go to stdout.
+exec swiftc -wmo -module-name Program -o program ./*.swift

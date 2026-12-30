@@ -105,5 +105,12 @@ check "own-print: build exit code" "$?" 0
 run_program "${programs_dir}/own-print" 'ok'
 check "own-print: output" "$(cat "${work_dir}/output")" "mine: hi"
 
+echo "warning: the build shows the warnings for the student's own code"
+bin/build-program.sh "${programs_dir}/warning" > "${work_dir}/build-output" 2>&1
+check "warning: build exit code" "$?" 0
+check "warning: features" "$(cat "${programs_dir}/warning/program.features")" "programs.stdout_per_line"
+check "warning: unreachable code" "$(grep -c "^main.swift:4:5: warning: code after 'return' will never be executed" "${work_dir}/build-output")" 1
+check "warning: unused value" "$(grep -c "^main.swift:2:9: warning: initialization of immutable value 'unused' was never used" "${work_dir}/build-output")" 1
+
 rm -r -- "${work_dir}" "${programs_dir}"
 exit "${exit_code}"
