@@ -1,13 +1,31 @@
-@launched	tests.results_per_test	tests.task_ids	programs.stdout	programs.stdout_per_line
+@launched	tests.results_per_test	tests.task_ids	programs.stdout	programs.structured_errors	programs.executed_lines	programs.stdout_per_line
+@line_started	8
 @stdout_written	8	one 1\n
+@line_started	9
 @stdout_written	9	two lines\n
+@line_started	11
 @stdout_written	11	a\ttab\n
+@line_started	12
 @stdout_written	12	!
+@line_started	13
 @stdout_written	13	\n
+@line_started	14
 @stdout_written	14	back\\slash\n
+@line_started	15
+@variable_changed	15	text	""
+@line_started	16
+@variable_changed	16	text	"kept\\n"
+@line_started	17
 @stdout_written	17	kept\n
+@line_started	18
 program_started	0
 move	18
+@line_started	19
+@line_started	5
 @stdout_written	19	Robot at 3 [1, 2] nil\n
+@line_started	20
 @stdout_written	20	"quoted"\n
+@line_started	24
+@variable_changed	21	name	"bob"
+@line_started	22
 @stdout_written	22	hello bob\n
