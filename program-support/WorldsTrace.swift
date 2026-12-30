@@ -1,4 +1,5 @@
-// bin/build-program.sh adds this file to a copy of the program that src/WorldsTrace has rewritten.
+// bin/prepare-programs.sh compiles this file into the WorldsTrace module when the image is built,
+// and bin/build-program.sh links it into a copy of the program that src/WorldsTrace has rewritten.
 // It receives the calls inserted in main.swift. Each line is sent to the caller as @line_started
 // when it starts, and each variable a line set as @variable_changed after it,
 // on the pipe that carries the program's calls.
@@ -84,17 +85,17 @@ private func worldsFormat(_ value: Any, depth: Int = 0) -> String {
     return text
 }
 
-func __wenter() {
+public func __wenter() {
     worldsFrames.append((worldsNextFrame, [:]))
     worldsNextFrame += 1
 }
 
-func __wexit() {
+public func __wexit() {
     if worldsFrames.count > 1 { worldsFrames.removeLast() }
     worldsLastLine = nil
 }
 
-func __wl(_ line: Int) {
+public func __wl(_ line: Int) {
     if worldsStopped { return }
     let frame = worldsFrames[worldsFrames.count - 1].id
     // Several statements on one line, such as a one-line if, are one run of that line.
@@ -110,19 +111,19 @@ func __wl(_ line: Int) {
 }
 
 // A loop's condition, which sends the loop's line each time it is checked.
-func __wc(_ line: Int) -> Bool {
+public func __wc(_ line: Int) -> Bool {
     __wl(line)
     return true
 }
 
 /// Sends the line of a single expression that gives its block's value, such as a closure's body, and gives the value.
-func __wlv<T>(_ line: Int, _ value: @autoclosure () throws -> T) rethrows -> T {
+public func __wlv<T>(_ line: Int, _ value: @autoclosure () throws -> T) rethrows -> T {
     __wl(line)
     return try value()
 }
 
 /// Sends a variable the line set.
-func __wv<T>(_ line: Int, _ name: String, _ value: T) {
+public func __wv<T>(_ line: Int, _ name: String, _ value: T) {
     if worldsStopped { return }
     let text = worldsFormat(value)
     worldsFrames[worldsFrames.count - 1].values[name] = text
@@ -131,7 +132,7 @@ func __wv<T>(_ line: Int, _ name: String, _ value: T) {
 }
 
 /// Sends a variable the line may have changed, such as `names` in `names.append(x)`, if its value has changed.
-func __wm<T>(_ line: Int, _ name: String, _ value: T) {
+public func __wm<T>(_ line: Int, _ name: String, _ value: T) {
     if worldsStopped { return }
     let text = worldsFormat(value)
     if worldsFrames[worldsFrames.count - 1].values[name] == text { return }

@@ -29,27 +29,31 @@ cd "$1" || exit 1
 
 : > program.features
 
-# The student's own code is built first, so the compiler's errors and warnings describe it.
 # -wmo compiles every file in one compiler process, which takes about half the
 # time of the default of one process per file.
-swiftc -wmo -module-name Program -o program ./*.swift || exit
 
-if [[ ! -f main.swift ]]; then
-    exit 0
-fi
-
-# Then the program is built again from a copy of main.swift that bin/WorldsTrace has written,
-# with calls that send each line and the variables it sets. Every line stays where it was.
-# Only main.swift can hold top-level code, so the copy keeps that name in .worlds/.
-# If the copy doesn't build, the program built from the student's code is kept, and runs without lines.
+# The traced copy is built first, so a program that builds takes one full compile.
+# bin/WorldsTrace writes a copy of main.swift with calls that send each line and the variables it sets,
+# and every line stays where it was. Only main.swift can hold top-level code, so the copy keeps that name in .worlds/.
+# The copy links the WorldsTrace module, which bin/prepare-programs.sh compiled from
+# program-support/WorldsTrace.swift when the image was built.
 mkdir -p .worlds
 other_files=()
 for file in ./*.swift; do
     [[ "${file}" == ./main.swift ]] || other_files+=("${file}")
 done
-if "${runner_dir}/bin/WorldsTrace" main.swift > .worlds/main.swift 2> /dev/null \
+lib_dir="${runner_dir}/program-support/lib"
+if [[ -f main.swift ]] && "${runner_dir}/bin/WorldsTrace" main.swift > .worlds/main.swift 2> /dev/null \
     && swiftc -wmo -module-name Program -o .worlds/program .worlds/main.swift "${other_files[@]}" \
-        "${runner_dir}/program-support/WorldsTrace.swift" > /dev/null 2>&1; then
+        -I "${lib_dir}" -L "${lib_dir}" -lWorldsTrace -Xfrontend -import-module -Xfrontend WorldsTrace \
+        > /dev/null 2>&1; then
+    # The copy's errors and warnings would name the inserted calls, so the compiler then checks the student's own code.
+    # -emit-sil runs every check that a build runs, and stops before it generates code.
+    swiftc -wmo -emit-sil -module-name Program -o /dev/null ./*.swift || exit
     mv .worlds/program program
     printf 'programs.executed_lines\n' >> program.features
+    exit 0
 fi
+
+# If the copy doesn't build, the program is built from the student's code, and runs without lines.
+exec swiftc -wmo -module-name Program -o program ./*.swift

@@ -35,8 +35,9 @@ COPY src/FastTest src/FastTest
 RUN bin/fast-test.sh --prepare /opt/test-runner
 COPY --from=builder /TestRunner/.build/release/TestRunner bin/
 COPY --from=trace-builder /WorldsTrace/.build/release/WorldsTrace bin/
-COPY bin/build-program.sh bin/run-program.sh bin/run-program-tests.sh bin/
+COPY bin/build-program.sh bin/run-program.sh bin/run-program-tests.sh bin/prepare-programs.sh bin/
 COPY program-support program-support/
+RUN bin/prepare-programs.sh
 
 ENV RUN_IN_DOCKER=TRUE
 

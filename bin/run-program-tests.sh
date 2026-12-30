@@ -106,5 +106,13 @@ check "long-loop: lines" "$(grep -c '^@line_started' "${work_dir}/received")" 10
 check "long-loop: last event" "$(tail -n 1 "${work_dir}/received")" "$(printf '@lines_stopped\t3')"
 check "long-loop: output" "$(cat "${work_dir}/output")" "499999500000"
 
+echo "warning: the build shows the warnings for the student's own code"
+bin/build-program.sh "${programs_dir}/warning" > "${work_dir}/build-output" 2>&1
+check "warning: build exit code" "$?" 0
+check "warning: features" "$(cat "${programs_dir}/warning/program.features")" "programs.executed_lines"
+check "warning: unreachable code" "$(grep -c "^main.swift:4:5: warning: code after 'return' will never be executed" "${work_dir}/build-output")" 1
+check "warning: unused value" "$(grep -c "^main.swift:2:9: warning: initialization of immutable value 'unused' was never used" "${work_dir}/build-output")" 1
+check "warning: inserted calls" "$(grep -c '__w' "${work_dir}/build-output")" 0
+
 rm -r -- "${work_dir}" "${programs_dir}"
 exit "${exit_code}"

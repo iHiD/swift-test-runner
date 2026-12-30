@@ -64,7 +64,7 @@ The program's output, error output and exit code are its own.
 
 ### Lines and variables (`programs.executed_lines`)
 
-Once the student's code has compiled, `bin/build-program.sh` builds the program again from a copy of `main.swift` in `.worlds/`.
+`bin/build-program.sh` builds the program from a copy of `main.swift` in `.worlds/`.
 `bin/WorldsTrace` writes the copy.
 It is built from [src/WorldsTrace](src/WorldsTrace) in the image, and parses `main.swift` with [SwiftSyntax](https://github.com/swiftlang/swift-syntax).
 It puts a call before each statement and a call after it for each variable the statement set, all on the statement's own line, so no line moves.
@@ -74,6 +74,7 @@ __wl(19); let walked = walk(2); __wv(19, "walked", walked)
 ```
 
 [program-support/WorldsTrace.swift](program-support/WorldsTrace.swift) receives the calls, and sends `@line_started` and `@variable_changed` on the calls pipe.
+`bin/prepare-programs.sh` compiles it into the `WorldsTrace` module when the image is built, so the build links the module and compiles only the student's files.
 
 - Each statement sends its line as it starts.
   Several statements on one line in the same call send the line once.
@@ -93,7 +94,9 @@ That covers the body of a closure or a getter, a function's body, and each branc
 An expression with `await` in it is left alone, and sends no line.
 Initializers send their lines and no variables, because reading a property before every property is set doesn't compile.
 
-If the copy doesn't build, the build keeps the program built from the student's code, and leaves `programs.executed_lines` out of `@launched`.
+Once the copy has built, the compiler checks the student's own code with `swiftc -emit-sil`, which runs every check a build runs and generates no code.
+Its errors and warnings are the build's output, so they name the student's lines and columns.
+If the copy doesn't build, the build compiles the student's code alone, and leaves `programs.executed_lines` out of `@launched`.
 The build lists the features it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which runs the programs in `program-tests/` with a stand-in for the caller.
